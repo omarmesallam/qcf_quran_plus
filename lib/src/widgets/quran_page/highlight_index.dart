@@ -124,3 +124,94 @@ class MemoizedBookmarkIndex {
     return _current;
   }
 }
+
+class HiddenWordIndex {
+  final Set<String> _hidden;
+  final int signature;
+
+  HiddenWordIndex._(this._hidden, this.signature);
+
+  static const empty = _EmptyHiddenWordIndex();
+
+  factory HiddenWordIndex.build(Set<String> hiddenWords) {
+    return HiddenWordIndex._(Set.from(hiddenWords), _signatureOf(hiddenWords));
+  }
+
+  bool isHidden(int surah, int verse, int wordIndex) =>
+      _hidden.contains('$surah-$verse-$wordIndex');
+
+  static int _signatureOf(Set<String> set) {
+    int hash = set.length;
+    for (final s in set) {
+      hash = 0x1fffffff & (hash + s.hashCode);
+    }
+    return hash;
+  }
+}
+
+class _EmptyHiddenWordIndex implements HiddenWordIndex {
+  const _EmptyHiddenWordIndex();
+  @override
+  Set<String> get _hidden => const {};
+  @override
+  int get signature => 0;
+  @override
+  bool isHidden(int surah, int verse, int wordIndex) => false;
+}
+
+class HiddenAyahIndex {
+  final Set<String> _hidden;
+  final int signature;
+
+  HiddenAyahIndex._(this._hidden, this.signature);
+
+  static const empty = _EmptyHiddenAyahIndex();
+
+  factory HiddenAyahIndex.build(Set<String> hiddenAyahs) {
+    return HiddenAyahIndex._(Set.from(hiddenAyahs), _signatureOf(hiddenAyahs));
+  }
+
+  bool isHidden(int surah, int verse) => _hidden.contains('$surah-$verse');
+
+  static int _signatureOf(Set<String> set) {
+    int hash = set.length;
+    for (final s in set) {
+      hash = 0x1fffffff & (hash + s.hashCode);
+    }
+    return hash;
+  }
+}
+
+class _EmptyHiddenAyahIndex implements HiddenAyahIndex {
+  const _EmptyHiddenAyahIndex();
+  @override
+  Set<String> get _hidden => const {};
+  @override
+  int get signature => 0;
+  @override
+  bool isHidden(int surah, int verse) => false;
+}
+
+class MemoizedHiddenWordIndex {
+  HiddenWordIndex _current = HiddenWordIndex.empty;
+
+  HiddenWordIndex refresh(Set<String> hidden) {
+    final sig = HiddenWordIndex._signatureOf(hidden);
+    if (sig != _current.signature) {
+      _current = HiddenWordIndex.build(hidden);
+    }
+    return _current;
+  }
+}
+
+class MemoizedHiddenAyahIndex {
+  HiddenAyahIndex _current = HiddenAyahIndex.empty;
+
+  HiddenAyahIndex refresh(Set<String> hidden) {
+    final sig = HiddenAyahIndex._signatureOf(hidden);
+    if (sig != _current.signature) {
+      _current = HiddenAyahIndex.build(hidden);
+    }
+    return _current;
+  }
+}

@@ -25,6 +25,8 @@ class QuranLine extends StatefulWidget {
     required this.pageNumber,
     this.wordHighlightIndex = WordHighlightIndex.empty,
     this.bookmarkIndex = BookmarkIndex.empty,
+    this.hiddenWordIndex = HiddenWordIndex.empty,
+    this.hiddenAyahIndex = HiddenAyahIndex.empty,
     this.boxFit = BoxFit.fill,
     this.onLongPress,
     this.onWordTap,
@@ -46,6 +48,12 @@ class QuranLine extends StatefulWidget {
 
   /// An index for fast lookup of verse-level (bookmark) highlights.
   final BookmarkIndex bookmarkIndex;
+
+  /// An index for fast lookup of hidden words.
+  final HiddenWordIndex hiddenWordIndex;
+
+  /// An index for fast lookup of hidden ayahs.
+  final HiddenAyahIndex hiddenAyahIndex;
 
   /// How the line should be fitted inside its parent.
   final BoxFit boxFit;
@@ -205,83 +213,143 @@ class _QuranLineState extends State<QuranLine> {
       final isAyahHighlighted = bookmark != null;
       final highlightColor = bookmark?.color ?? Colors.transparent;
 
+      // Check if the whole ayah is hidden.
+      final isAyahHidden = widget.hiddenAyahIndex.isHidden(surah, ayah);
+
       final wordSpans = <InlineSpan>[];
 
-      for (int wIdx = 0; wIdx < ayahData.words.length; wIdx++) {
-        final wordData = ayahData.words[wIdx];
-
-        // Zero-width space: visually invisible, skip it entirely.
-        if (wordData.text == '\u200B') {
-          continue;
-        }
-
-        // Space: render with the shrunken style to avoid distorting the line.
-        if (wordData.isSpace) {
-          wordSpans.add(TextSpan(text: ' ', style: _spaceStyle));
-          continue;
-        }
-
-        var charStyle = _mainTextStyle;
-
-        // Apply word-level highlight if available.
-        if (wordData.wordIndex != null) {
-          final h = widget.wordHighlightIndex.lookup(
-            surah,
-            ayah,
-            wordData.wordIndex!,
-          );
-          if (h != null) {
-            if (h.textColor != null) {
-              charStyle = charStyle.copyWith(color: h.textColor);
-            }
-            // Background highlight is skipped for symbols (e.g. sajdah markers).
-            if (!wordData.isSymbol && h.backgroundColor != null) {
-              charStyle = charStyle.copyWith(
-                backgroundColor: h.backgroundColor,
-              );
-            }
-          }
-        }
-
-        // Attach tap gestures for words and/or verses.
-        GestureRecognizer? recognizer;
-        final canWordTap = wordData.wordIndex != null &&
-            wordData.logicalWord != null &&
-            widget.onWordTap != null;
-
-        if (canWordTap || widget.onVerseTap != null) {
-          recognizer = _tap(() {
-            if (canWordTap) {
-              widget.onWordTap!(
-                surah,
-                ayah,
-                wordData.wordIndex!,
-                wordData.logicalWord!,
-              );
-            }
+      if (isAyahHidden) {
+        GestureRecognizer? ayahRecognizer;
+        if (widget.onVerseTap != null || widget.onWordTap != null) {
+          ayahRecognizer = _tap(() {
             widget.onVerseTap?.call(surah, ayah);
           });
         }
         wordSpans.add(
           TextSpan(
-            text: wordData.text,
-            style: charStyle,
-            recognizer: recognizer,
+            text: '…',
+            style: _mainTextStyle.copyWith(
+              color: Theme.of(context).colorScheme.secondary,
+            ),
+            recognizer: ayahRecognizer,
           ),
         );
-      }
+      } else {
+        for (int wIdx = 0; wIdx < ayahData.words.length; wIdx++) {
+          final wordData = ayahData.words[wIdx];
 
-      // Append the ayah number glyph (end-of-verse symbol) if present.
-      if (ayahData.glyph != null) {
-        wordSpans.add(
-          TextSpan(
-            text: ayahData.glyph,
-            style: _numberTextStyle,
-            recognizer: widget.onVerseTap == null
-                ? null
-                : _tap(() => widget.onVerseTap!(surah, ayah)),
-          ),
-        );
+          // Zero-width space: visually invisible, skip it entirely.
+          if (wordData.text == '\u200B') {
+            continue;
+          }
+
+          // Space: render with the shrunken style to avoid distorting the line.
+          if (wordData.isSpace) {
+            wordSpans.add(TextSpan(text: ' ', style: _spaceStyle));
+            continue;
+          }
+
+          final isWordHidden = wordData.wordIndex != null &&
+              widget.hiddenWordIndex.isHidden(surah, ayah, wordData.wordIndex!);
+
+          if (isWordHidden) {
+            final isFirstGlyph = wIdx == 0 ||
+                ayahData.words[wIdx - 1].wordIndex != wordData.wordIndex;
+            if (isFirstGlyph) {
+              GestureRecognizer? wordRecognizer;
+              final canWordTap = wordData.wordIndex != null &&
+                  wordData.logicalWord != null &&
+                  widget.onWordTap != null;
+
+              if (canWordTap || widget.onVerseTap != null) {
+                wordRecognizer = _tap(() {
+                  if (canWordTap) {
+                    widget.onWordTap!(
+                      surah,
+                      ayah,
+                      wordData.wordIndex!,
+                      wordData.logicalWord!,
+                    );
+                  }
+                  widget.onVerseTap?.call(surah, ayah);
+                });
+              }
+
+              wordSpans.add(
+                TextSpan(
+                  text: '…',
+                  style: _mainTextStyle.copyWith(
+                    color: Theme.of(context).colorScheme.secondary,
+                  ),
+                  recognizer: wordRecognizer,
+                ),
+              );
+            }
+            continue;
+          }
+
+          var charStyle = _mainTextStyle;
+
+          // Apply word-level highlight if available.
+          if (wordData.wordIndex != null) {
+            final h = widget.wordHighlightIndex.lookup(
+              surah,
+              ayah,
+              wordData.wordIndex!,
+            );
+            if (h != null) {
+              if (h.textColor != null) {
+                charStyle = charStyle.copyWith(color: h.textColor);
+              }
+              // Background highlight is skipped for symbols (e.g. sajdah markers).
+              if (!wordData.isSymbol && h.backgroundColor != null) {
+                charStyle = charStyle.copyWith(
+                  backgroundColor: h.backgroundColor,
+                );
+              }
+            }
+          }
+
+          // Attach tap gestures for words and/or verses.
+          GestureRecognizer? recognizer;
+          final canWordTap = wordData.wordIndex != null &&
+              wordData.logicalWord != null &&
+              widget.onWordTap != null;
+
+          if (canWordTap || widget.onVerseTap != null) {
+            recognizer = _tap(() {
+              if (canWordTap) {
+                widget.onWordTap!(
+                  surah,
+                  ayah,
+                  wordData.wordIndex!,
+                  wordData.logicalWord!,
+                );
+              }
+              widget.onVerseTap?.call(surah, ayah);
+            });
+          }
+          wordSpans.add(
+            TextSpan(
+              text: wordData.text,
+              style: charStyle,
+              recognizer: recognizer,
+            ),
+          );
+        }
+
+        // Append the ayah number glyph (end-of-verse symbol) if present.
+        if (ayahData.glyph != null && !isAyahHidden) {
+          wordSpans.add(
+            TextSpan(
+              text: ayahData.glyph,
+              style: _numberTextStyle,
+              recognizer: widget.onVerseTap == null
+                  ? null
+                  : _tap(() => widget.onVerseTap!(surah, ayah)),
+            ),
+          );
+        }
       }
 
       // Wrap the ayah spans in a WidgetSpan so we can attach a long-press

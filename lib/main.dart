@@ -903,6 +903,12 @@ class _MushafDemoScreenState extends State<MushafDemoScreen> {
   /// Active verse highlights.
   final List<HighlightVerse> _highlights = [];
 
+  /// Hidden words for memorization test (key: "surah-ayah-wordIndex").
+  final Set<String> _hiddenWords = {};
+
+  /// Hidden ayahs for memorization test (key: "surah-ayah").
+  final Set<String> _hiddenAyahs = {};
+
   /// Whether Tajweed coloring is enabled.
   bool _tajweed = true;
 
@@ -1047,6 +1053,17 @@ class _MushafDemoScreenState extends State<MushafDemoScreen> {
         ),
         centerTitle: true,
         actions: [
+          // Show all hidden words/ayahs.
+          IconButton(
+            tooltip: 'إظهار كل المخفي',
+            icon: const Icon(Icons.visibility_outlined),
+            onPressed: () {
+              setState(() {
+                _hiddenWords.clear();
+                _hiddenAyahs.clear();
+              });
+            },
+          ),
           // Toggle Tajweed rendering.
           IconButton(
             tooltip: 'تبديل التجويد',
@@ -1066,6 +1083,28 @@ class _MushafDemoScreenState extends State<MushafDemoScreen> {
           pageController: _pageController,
           // Pass an unmodifiable view so the child cannot mutate our list.
           highlights: List<HighlightVerse>.unmodifiable(_highlights),
+          hiddenWords: _hiddenWords,
+          hiddenAyahs: _hiddenAyahs,
+          onWordTap: (surah, ayah, wordIndex, word) {
+            setState(() {
+              final key = '$surah-$ayah-$wordIndex';
+              if (_hiddenWords.contains(key)) {
+                _hiddenWords.remove(key);
+              } else {
+                _hiddenWords.add(key);
+              }
+            });
+          },
+          onVerseTap: (surah, ayah) {
+            setState(() {
+              final key = '$surah-$ayah';
+              if (_hiddenAyahs.contains(key)) {
+                _hiddenAyahs.remove(key);
+              } else {
+                _hiddenAyahs.add(key);
+              }
+            });
+          },
           isDarkMode: isDark,
           isTajweed: _tajweed,
           enableTwoPageLayout: _twoPageLayout,
@@ -1158,7 +1197,7 @@ class _MushafDemoScreenState extends State<MushafDemoScreen> {
         children: [
           Expanded(
             child: Text(
-              'Long press an Ayah to open the anchored action menu',
+              'انقر على كلمة أو آية لإخفائها/إظهارها (حفظ الاختبار) • ضغطة مطولة للقائمة',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 10,
@@ -1197,7 +1236,7 @@ class _MushafDemoScreenState extends State<MushafDemoScreen> {
           ),
           const SizedBox(width: 6),
           Text(
-            'Swipe to navigate • ${_highlights.length} highlight(s)',
+            'Swipe to navigate • المخفي: ${_hiddenWords.length} كلمة، ${_hiddenAyahs.length} آية',
             style: TextStyle(
               fontSize: 10,
               color: Theme.of(context).colorScheme.secondary,

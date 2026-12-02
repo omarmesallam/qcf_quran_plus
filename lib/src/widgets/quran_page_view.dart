@@ -103,6 +103,12 @@ class QuranPageView extends StatefulWidget {
   /// Only used when [deferNewPages] is `true`.
   final Duration deferDelay;
 
+  /// Set of hidden word keys (`"surah-verse-wordIndex"`).
+  final Set<String> hiddenWords;
+
+  /// Set of hidden ayah keys (`"surah-verse"`).
+  final Set<String> hiddenAyahs;
+
   /// Creates a [QuranPageView].
   const QuranPageView({
     super.key,
@@ -110,6 +116,8 @@ class QuranPageView extends StatefulWidget {
     this.onPageChanged,
     required this.highlights,
     this.wordHighlights = const [],
+    this.hiddenWords = const {},
+    this.hiddenAyahs = const {},
     this.onWordTap,
     this.onVerseTap,
     this.onLongPress,
@@ -141,11 +149,25 @@ class _QuranPageViewState extends State<QuranPageView> {
   /// Memoized indexer for bookmark/verse highlights.
   final MemoizedBookmarkIndex _bookmarkIndexer = MemoizedBookmarkIndex();
 
+  /// Memoized indexer for hidden words.
+  final MemoizedHiddenWordIndex _hiddenWordIndexer =
+      MemoizedHiddenWordIndex();
+
+  /// Memoized indexer for hidden ayahs.
+  final MemoizedHiddenAyahIndex _hiddenAyahIndexer =
+      MemoizedHiddenAyahIndex();
+
   /// Current word highlight index (see [_wordHighlightIndexer]).
   late WordHighlightIndex _wordHighlightIndex;
 
   /// Current bookmark/verse highlight index (see [_bookmarkIndexer]).
   late BookmarkIndex _bookmarkIndex;
+
+  /// Current hidden word index.
+  late HiddenWordIndex _hiddenWordIndex;
+
+  /// Current hidden ayah index.
+  late HiddenAyahIndex _hiddenAyahIndex;
 
   /// Internal PageController used when the two-page layout is active.
   /// Its page index represents a "pair" of pages (two consecutive pages).
@@ -200,6 +222,10 @@ class _QuranPageViewState extends State<QuranPageView> {
     _wordHighlightIndex = _wordHighlightIndexer.refresh(widget.wordHighlights);
 
     _bookmarkIndex = _bookmarkIndexer.refresh(widget.highlights);
+
+    _hiddenWordIndex = _hiddenWordIndexer.refresh(widget.hiddenWords);
+
+    _hiddenAyahIndex = _hiddenAyahIndexer.refresh(widget.hiddenAyahs);
   }
 
   @override
@@ -224,6 +250,14 @@ class _QuranPageViewState extends State<QuranPageView> {
     // Refresh the bookmark index when the input list changes identity.
     if (!identical(oldWidget.highlights, widget.highlights)) {
       _bookmarkIndex = _bookmarkIndexer.refresh(widget.highlights);
+    }
+
+    if (!identical(oldWidget.hiddenWords, widget.hiddenWords)) {
+      _hiddenWordIndex = _hiddenWordIndexer.refresh(widget.hiddenWords);
+    }
+
+    if (!identical(oldWidget.hiddenAyahs, widget.hiddenAyahs)) {
+      _hiddenAyahIndex = _hiddenAyahIndexer.refresh(widget.hiddenAyahs);
     }
   }
 
@@ -501,6 +535,8 @@ class _QuranPageViewState extends State<QuranPageView> {
                   pageIndex: pageNum,
                   wordHighlightIndex: _wordHighlightIndex,
                   bookmarkIndex: _bookmarkIndex,
+                  hiddenWordIndex: _hiddenWordIndex,
+                  hiddenAyahIndex: _hiddenAyahIndex,
                   onWordTap: widget.onWordTap,
                   onVerseTap: widget.onVerseTap,
                   onLongPress: widget.onLongPress,
@@ -654,6 +690,8 @@ class _QuranPageViewState extends State<QuranPageView> {
       pageIndex: pageNum,
       wordHighlightIndex: _wordHighlightIndex,
       bookmarkIndex: _bookmarkIndex,
+      hiddenWordIndex: _hiddenWordIndex,
+      hiddenAyahIndex: _hiddenAyahIndex,
       onWordTap: widget.onWordTap,
       onVerseTap: widget.onVerseTap,
       onLongPress: widget.onLongPress,
@@ -694,6 +732,12 @@ class QuranSinglePageWidget extends StatefulWidget {
 
   /// Memoized lookup for bookmark/verse-level highlights.
   final BookmarkIndex bookmarkIndex;
+
+  /// Hidden word index.
+  final HiddenWordIndex hiddenWordIndex;
+
+  /// Hidden ayah index.
+  final HiddenAyahIndex hiddenAyahIndex;
 
   /// Called when the user long-presses a verse.
   final void Function(int, int, LongPressStartDetails)? onLongPress;
@@ -743,6 +787,8 @@ class QuranSinglePageWidget extends StatefulWidget {
     required this.pageIndex,
     required this.wordHighlightIndex,
     required this.bookmarkIndex,
+    required this.hiddenWordIndex,
+    required this.hiddenAyahIndex,
     this.onLongPress,
     this.onWordTap,
     this.onVerseTap,
@@ -1228,6 +1274,8 @@ class _QuranSinglePageWidgetState extends State<QuranSinglePageWidget> {
       pageNumber: widget.pageIndex,
       wordHighlightIndex: widget.wordHighlightIndex,
       bookmarkIndex: widget.bookmarkIndex,
+      hiddenWordIndex: widget.hiddenWordIndex,
+      hiddenAyahIndex: widget.hiddenAyahIndex,
       onWordTap: widget.onWordTap,
       onVerseTap: widget.onVerseTap,
       boxFit: boxFit,
