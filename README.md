@@ -1,6 +1,7 @@
 # qcf_quran_plus
 
 A new Flutter project.
+https://github.com/omarmesallam/qcf_quran_plus
 
 ## Getting Started
 
